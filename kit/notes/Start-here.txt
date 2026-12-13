@@ -1,0 +1,45 @@
+GI Medium reflection comparison for LARP 1.2.4 RR, NVIDIA Wave32
+================================================================
+
+Try just one launch first.
+
+1. Extract this ZIP beside Test-Medium.cmd in the Reflection Pass Trace
+   folder that contains target\diag\larp.exe. Keep pair-shaders intact.
+2. With the game closed, run .\Test-Pair.cmd from PowerShell there.
+   No rebuild or cache reset is needed. Leave F10 closed. Skip F8 and F11.
+3. Put the shimmering floor across the center. Look at the same reflection
+   on either side for ten seconds. The left uses the original calculations.
+   The right adds the filter. A narrow, possibly broken, cyan stripe marks
+   eligible pixels immediately to the right of center. Ignore the stripe
+   itself when judging image quality.
+4. Slowly pan until the same floor patch crosses the middle. Stop and let
+   it settle on each side. Check for less sparkle at comparable brightness,
+   lost detail, ghost trails or a delay after motion stops. If possible note
+   whether a cyan mark appeared on the floor, even intermittently.
+5. Exit normally and wait for the text report. Send the pair-Split-*.txt
+   file, plus your observations, from this folder
+
+   G:\LARP124-RR-ShadowProbe\pair-checks
+
+No extra captures are required. If the report says inconclusive, send it
+anyway. Shader load confirmation cannot establish which pixels were
+filtered. The center mark helps with that check.
+
+Options
+
+   .\Test-Pair.cmd -CheckOnly
+   .\Test-Pair.cmd -Mode Full
+   .\Test-Pair.cmd -Mode Control
+
+CheckOnly checks paths and shader files without launching. Full applies
+the same filter across the frame without the cyan mark. Control runs
+both original shaders. You can try Full if the right is clearly better.
+
+All three modes start at 2560x1440 with GI Medium, the external upscaler,
+TAA, motion blur and frame generation off. The game's own reconstruction
+can still run. The scripts make a fresh copy of the probe settings and
+saves/storage for each launch. Any progress stays in that copy. They
+keep unrelated replacements including the existing glass fix, reuse
+the RR shader cache and pipeline blobs, and disable the warm manifest
+only for the launched process. New variants can compile on first use.
+The regular launcher returns to normal play without any uninstall.

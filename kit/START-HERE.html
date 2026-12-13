@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v1si0n4ry Shimmering Fix · Developer guide</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:80px}body{color:#203140;font:16px/1.57 system-ui,sans-serif;margin:0;background:#f4f7f8}
+nav{display:flex;align-items:center;gap:23px;padding:14px max(calc((100vw - 960px)/2),18px);background:#102e41;color:#fff;position:sticky;top:0;z-index:1;overflow:auto;white-space:nowrap;font-size:14px}
+nav strong{font:700 15px monospace;letter-spacing:1px;color:#8eeee0;margin-right:auto}nav a{color:white;text-decoration:none}nav a:hover{text-decoration:underline}
+main{max-width:1020px;margin:32px auto}section{margin-bottom:26px;padding:clamp(18px,5vw,52px);background:white;border:1px solid #d5e0e5;border-radius:12px}
+h1,h2,h3{line-height:1.2;color:#12344a;letter-spacing:-.025em}h1{font-size:clamp(30px,5vw,44px);margin:.32em 0 .45em}
+h2{font-size:25px;margin:1.7em 0 .55em;padding-top:.82em;border-top:1px solid #d5e0e5}h3{margin-top:1.7em;font-size:19px}
+a{color:#006e69;text-underline-offset:.16em}strong{color:#15344b}.eyebrow{font-size:12px;font-weight:750;letter-spacing:.13em;color:#007569;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:.93em;margin:1.5em 0}tr{border-bottom:1px solid #dae2e6}tr:nth-child(even){background:#f5f8fa}th{background:#e2eef0;color:#153646}
+td,th{text-align:left;vertical-align:top;padding:.65em .8em;overflow-wrap:anywhere}code{font: .9em/1.55 ui-monospace,Consolas,monospace;background:#edf3f4;color:#124c5e;overflow-wrap:anywhere;border-radius:.2em;padding:.1em .2em}
+pre{background:#112e40;color:#effbf9;padding:16px;border-radius:7px;overflow:auto;line-height:1.45}pre code{font-size:14px;white-space:pre-wrap;background:none;color:inherit;padding:0}
+li+li{margin-top:.55em}p{overflow-wrap:anywhere}ol,ul{padding-left:1.6em}
+@media(max-width:650px){body{font-size:15px}main{margin:0}section{border:0;border-radius:0}nav{gap:16px}table{display:block;overflow:auto}td,th{min-width:120px}}
+@media print{body{font-size:10pt;background:white}main{margin:0}nav{display:none}section{border:none;padding:0;break-before:page}section:first-child{break-before:auto}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}pre,pre code{color:#111;background:#f4f5f6;font-size:9pt}h1{font-size:24pt}h2{font-size:16pt}}
+</style></head><body><nav><strong>v1si0n4ry</strong><a href="#start">Quick start</a><a href="#build">Build and deploy</a><a href="#port">Porting</a><a href="#findings">Investigation</a></nav><main><section id="start"><div class="eyebrow">01 &nbsp; / &nbsp; Quick start</div><h1 id="v1si0n4ry-shimmering-fix">v1si0n4ry Shimmering Fix</h1>
+<p><strong>Reflection filter and developer guide · 13 December 2026</strong></p>
+<p>This offline guide covers both compute shaders, the three test modes and the two descriptor heap sizes. You can use it without the original conversation or previous downloads.</p>
+<p>The filter blends current reflection color with the previous frame at the same pixel. The effect fades as motion increases and skips large brightness changes.</p>
+<p><strong>For another renderer</strong>, adapt the <a href="ReflectionPair.hlsli">HLSL helper</a> to your own history textures and output paths. The 12 compiled DXIL files and launchers are reference implementations for LARP 1.2.4 RR on NVIDIA Wave32. Other builds need a compatibility check or a source port.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Goal</th>
+<th>Start here</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Understand the shimmer and the findings</td>
+<td><a href="#findings">Investigation and capture analysis</a></td>
+</tr>
+<tr class="even">
+<td>Use the supplied binaries with a compatible build</td>
+<td><a href="#build">Build and deployment instructions</a></td>
+</tr>
+<tr class="odd">
+<td>Adapt the filter to a changed shader</td>
+<td><a href="#port">Porting guide</a> and <a href="ReflectionPair.hlsli">HLSL helper</a></td>
+</tr>
+<tr class="even">
+<td>Inspect the reference results</td>
+<td><a href="VERIFICATION.txt">Verification log</a> and <a href="pair-shaders/files.csv">loader hashes</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="check-or-rebuild">Check or rebuild</h2>
+<p>Extract the entire ZIP into a new folder. Open a terminal there. With Python 3.10 or later, the first command verifies the package checksums and runs offline tests. It requires no downloads, GPU or game. Keep an unmodified copy for reference.</p>
+<pre class="text"><code>python build.py</code></pre>
+<p><strong>Recompilation is optional.</strong> All 12 prebuilt files are under <code>pair-shaders/</code>. For a full rebuild, use a C++17 compiler and an extracted Microsoft DXC v1.10.2611 SDK. The developer tools are external. The build instructions below include official links and checksums. Supply the actual SDK directory in one of these commands.</p>
+<pre class="powershell"><code># Windows x64 Developer PowerShell
+py -3 build.py --sdk &quot;C:\Tools\dxc-1.10.2611&quot;</code></pre>
+<pre class="bash"><code># Linux x86-64 with g++
+python3 build.py --sdk /opt/dxc-1.10.2611</code></pre>
+<p>A successful build creates <code>rebuilt/</code>. Use <code>--out another-folder</code> for subsequent builds. The script compiles the helper, tests the HLSL, rebuilds from the controls and diffs, and compares all output bytes. It never launches the game or installs files into a target build.</p>
+<p><strong>Before using replacements</strong>, compare the target's unmodified shaders and verify its runtime interface. The reference rebuild passed on Linux. Windows execution and a second target build remain untested. Original screenshots, game assets and the LARP executable are outside this package.</p>
+</section><section id="build"><div class="eyebrow">02 &nbsp; / &nbsp; Build and deploy</div><h1 id="build-and-deploy">Build and deploy</h1>
+<p>For a new renderer, start with <a href="ReflectionPair.hlsli">the portable HLSL helper</a> and <a href="#add-the-filter">the integration steps</a>. The helper leaves resource bindings to the host shader.</p>
+<p><strong>Reference implementation.</strong> This kit reproduces the two compute shader replacements from the supplied LARP 1.2.4 RR Reflection Pass Trace test (NVIDIA Wave32). The user observed reduced floor shimmer. The visual effect and cost on any other build remain untested.</p>
+<table>
+<thead>
+<tr class="header">
+<th>What you have</th>
+<th>What to use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The target's unmodified shaders with the same program IDs</td>
+<td>Compare the files below. Stage an isolated overlay if they match and the runtime is compatible.</td>
+</tr>
+<tr class="even">
+<td>A changed translation, different program IDs, or a source tree</td>
+<td>Read <a href="#port">PORTING.md</a>. Use the shader data flow, exact assembly and <a href="ReflectionPair.hlsli">ReflectionPair.hlsli</a> to port the change.</td>
+</tr>
+<tr class="odd">
+<td>Only this package</td>
+<td>Reproduce all 12 binaries from four controls. No game, GPU, cache, save or original conversation is needed for the offline rebuild.</td>
+</tr>
+<tr class="even">
+<td>The original working trace setup</td>
+<td>The supplied launchers and <a href="notes/Pair-Settings.txt">original instructions</a> are included. Review their local drive and profile defaults first.</td>
+</tr>
+</tbody>
+</table>
+<p>The kit includes complete <strong>translated DXIL assembly</strong> and a new HLSL implementation of the extra filter. It does not contain the original game's high-level shader source or LARP's translator. The HLSL helper requires integration into the host shader. It is not a standalone replacement.</p>
+<h2 id="check-the-package">Check the package</h2>
+<p>Run commands from this directory with Python 3.10 or later. On Windows, use <code>py -3</code> in place of <code>python</code> if needed.</p>
+<pre class="text"><code>python pair.py verify
+python tests/check.py</code></pre>
+<p>These checks use the Python standard library. To recompute the short loader IDs as well, install <code>blake3==1.0.12</code> in your Python environment and run <code>python pair.py verify --blake3</code>. Keep <code>pair-shaders/files.csv</code> in its original byte format. Its SHA-256 is pinned in the script.</p>
+<h2 id="use-a-compatible-build">Use a compatible build</h2>
+<ol type="1">
+<li>Obtain the target's <strong>unmodified</strong> compute DXIL from its translation or original shader export, with replacements disabled. An override folder can contain other people's fixes. The supplied controls only prove the reference case. Comparing the kit to itself cannot establish compatibility with another build.</li>
+<li>Place the exports in a new directory using this layout. Use the actual heap size selected by the target. For a single heap, supply only its two files and use <code>--heap 1000000</code> or <code>--heap 2097152</code> on both commands. The larger heap always uses its subfolder.</li>
+</ol>
+<pre class="text"><code>target-originals/
+  34fb51b8a0312e82.compute.dxil
+  71883e40620a567a.compute.dxil
+  heap-2097152/
+    34fb51b8a0312e82.compute.dxil
+    71883e40620a567a.compute.dxil</code></pre>
+<ol start="3" type="1">
+<li>Compare the controls. Independently confirm the same compute replacement API, Wave32 support, heap selection, history resources, root signature and output conventions. Confirm no dependency on extra per-program interface overrides. If either shader differs, follow <a href="#port">the changed-build procedure</a>.</li>
+<li>Stage each mode into a <strong>new folder outside the inputs</strong>. Substitute the current replacement directory for <code>existing-overrides</code>. Omit <code>--base existing-overrides</code> only if a pair-only overlay is appropriate.</li>
+</ol>
+<pre class="text"><code>python pair.py compare --target target-originals
+python pair.py stage --target target-originals --base existing-overrides --mode Control --out compare/control
+python pair.py stage --target target-originals --base existing-overrides --mode Full --out compare/full
+python pair.py stage --target target-originals --base existing-overrides --mode Split --out compare/split</code></pre>
+<p>The staging tool preserves unrelated DXIL, views and interface files from the root, <code>heap-2097152</code>, <code>nvidia-od</code> and <code>nvidia-od/heap-2097152</code>. It omits old overrides for the two compute IDs in those locations, including their sidecars. It writes the selected pair at the root and/or under <code>heap-2097152</code>, following the supplied launcher's convention. It leaves the base and target untouched. An output missing its required heap is unsuitable for a runtime that may switch heaps.</p>
+<ol start="5" type="1">
+<li>In a <strong>fresh PowerShell window</strong>, point a compatible LARP process at just one staged directory, then run that build's usual launch command in the same window. For example, to test Full, use the following session variables.</li>
+</ol>
+<pre class="powershell"><code>$env:LARP_SHADER_REPLACE = (Resolve-Path .\compare\full).Path
+$env:LARP_WARM_MANIFEST = &#39;off&#39;</code></pre>
+<p>A launcher that resets <code>LARP_*</code> can override these settings. In that case select the staged folder in its process setup. The original <code>Pair-Settings.ps1</code> and <code>Test-Pair.ps1</code> manage their <strong>own</strong> overlays and are intended for the trace setup. Close the temporary shell to revert. Leave the normal cache, saves and launcher unchanged.</p>
+<ol start="6" type="1">
+<li>On a build with the original logging format, check raw logs from one run. Substitute the actual mode, heap and log paths. Include the separate error log if the launcher creates one.</li>
+</ol>
+<pre class="text"><code>python pair.py check-log --mode Full --heap 1000000 play.log play.log.err</code></pre>
+<p>The check requires both <code>shader replaced</code> events, stage <code>compute</code>, expected program hashes and their matching 16-hex BLAKE3 prefixes. A refusal, mixed heap, missing load or unexpected digest fails. This parser checks the supplied binaries only. Inspect graphics settings and any reconstruction fallback separately. Run the <a href="#visual-acceptance">visual checks</a> before judging the result.</p>
+<h2 id="rebuild-all-12-reference-shaders">Rebuild all 12 reference shaders</h2>
+<p>Use the <a href="https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.10.2611">Microsoft DirectX Shader Compiler release v1.10.2611</a>. Keep its bin, library and include folders together. The release archives are external dependencies. These are the SHA-256 values of the archives inspected for this kit.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Platform</th>
+<th>Archive</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Linux x86-64</td>
+<td><code>linux_dxc_2026_11_25.x86_x64.tar.gz</code></td>
+<td><code>71ee050836a94a9086dd8dfae37c7aa82e7bec55743f4601c3c38d6fb648f005</code></td>
+</tr>
+<tr class="even">
+<td>Windows x64</td>
+<td><code>dxc_2026_11_26.zip</code></td>
+<td><code>c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="linux-x86-64">Linux x86-64</h3>
+<p>Tested with GCC 14.2, Python 3.12.14 and libdxcompiler 1.10.2611.19. Replace the first line with your extracted SDK location. Use a fresh output directory for each build.</p>
+<pre class="bash"><code>SDK=/absolute/path/to/extracted-dxc
+g++ -std=c++17 -I&quot;$SDK/include&quot; assemble.cpp -L&quot;$SDK/lib&quot; -Wl,-rpath,&quot;$SDK/lib&quot; -ldxcompiler -o assemble
+python pair.py rebuild --dxc &quot;$SDK/bin/dxc&quot; --assembler ./assemble --out rebuilt
+python tests/check.py --dxc &quot;$SDK/bin/dxc&quot;
+diff -qr pair-shaders rebuilt</code></pre>
+<h3 id="windows-x64">Windows x64</h3>
+<p>Use Visual Studio's x64 Developer PowerShell with C++17 and the Windows SDK installed. The release directory layout was checked. The commands below have not been executed on Windows.</p>
+<pre class="powershell"><code>$SDK = &#39;C:\Tools\dxc-1.10.2611&#39;
+$env:Path = &quot;$SDK\bin\x64;$env:Path&quot;
+cl.exe /nologo /std:c++17 /EHsc &quot;/I$SDK\inc&quot; assemble.cpp /Fe:assemble.exe /link &quot;/LIBPATH:$SDK\lib\x64&quot; dxcompiler.lib
+py -3 pair.py rebuild --dxc &quot;$SDK\bin\x64\dxc.exe&quot; --assembler .\assemble.exe --out rebuilt
+py -3 tests\check.py --dxc &quot;$SDK\bin\x64\dxc.exe&quot;</code></pre>
+<p><strong>What the rebuild proves.</strong> The script starts from the four Control binaries. It disassembles each with <code>dxc -dumpbin</code>, applies the supplied Full and Split diffs independently with exact hunk checks, assembles each module via <code>IDxcAssembler::AssembleToContainer</code>, validates it via <code>IDxcValidator::Validate</code>, then compares each output's SHA-256 to the original manifest. It also round-trips the four unedited controls. The eight prebuilt edited shaders and the IR snapshots are unnecessary to that process. The output manifest is copied last. Discard incomplete outputs after an error.</p>
+<p>If the compiler prints the assembly differently, check the DXC version and line endings. Avoid fuzzy patching. To assemble one editable snapshot or a reviewed port, run the helper with a fresh output name, for example <code>./assemble ir/1000000/34fb51b8a0312e82.full.ll early.dxil</code>. For an independent check use <code>dxv -o=checked.dxil early.dxil</code> from the SDK. Review and diff any intentional new translation separately from the reference.</p>
+<h2 id="contents-and-provenance">Contents and provenance</h2>
+<ul>
+<li><code>ir/&lt;heap&gt;/&lt;program&gt;.&lt;mode&gt;.ll</code> contains 12 readable assembly modules. Control comes from DXC disassembly. Full and Split are reconstructed by applying the original diffs to Control. Their header comments identify the input hash.</li>
+<li><code>pair-shaders/</code>, <code>patches/</code>, original launchers and <code>notes/</code> came from the two user-supplied ZIPs. The launcher files retain their original paths and test assumptions. No launcher is needed for the portable workflow.</li>
+<li><code>pair.py</code>, <code>assemble.cpp</code>, <code>ReflectionPair.hlsli</code>, <code>tests/</code> and the guides are new. <a href="VERIFICATION.txt">Verification results</a> describe the checks actually run. Test shaders use synthetic bindings and must stay outside the replacement directory.</li>
+<li><code>LARP-Medium-Pair.zip</code> SHA-256 is <code>8a01f0c61ff39cf67a5e80c22f6bea318a0d90af9709ab6383c8f8698a3c6498</code>.</li>
+<li><code>LARP-Pair-Settings.zip</code> SHA-256 is <code>eec26ecc8a6ede0b61c63a1f9ae2695049c249cac4ef081d674d9415fa07ea6e</code>.</li>
+</ul>
+</section><section id="port"><div class="eyebrow">03 &nbsp; / &nbsp; Porting</div><h1 id="port-the-reflection-filter-to-a-changed-build">Port the reflection filter to a changed build</h1>
+<p>The reference adds <strong>one same-pixel history load per participating stage</strong>. It attenuates both brightening and darkening. The two stages use different motion inputs and eligibility tests. Preserve both, along with the native output paths. The original measurements in <a href="notes/Pair-notes.txt">Pair-notes.txt</a> explain why changing only the later stage might miss affected pixels. No measured improvement percentage is available.</p>
+<h2 id="choose-the-integration-path">Choose the integration path</h2>
+<p><strong>For a new renderer</strong>, skip the binary comparison. Start with <a href="#add-the-filter">the filter integration steps</a>. Locate a valid previous-frame color texture, the matching internal pixel coordinates, displacement and the native history confidence or count. The reference uses two passes. Match their roles in your renderer before deciding where to apply the blend. The numeric identifiers and descriptor offsets below are specific to the reference.</p>
+<p><strong>For another build of the reference renderer</strong>, compare the unmodified translations first.</p>
+<h2 id="first-compare-the-target">First compare the target</h2>
+<p>Get the unmodified translation for the same scene, GI mode and shader permutation. If the program IDs still match, use the directory layout in <a href="#build">README.md</a> and run the following command with the actual DXC executable. The example assumes one heap.</p>
+<pre class="text"><code>python pair.py compare --target target-originals --heap 1000000 --dxc /path/to/dxc --report differences</code></pre>
+<p>A mismatch intentionally exits nonzero. Inspect the target disassembly and unified diffs in the fresh report directory. If the diff is empty but the container hash differs, review the container parts and host interface too. If IDs changed, dump the candidate programs individually with <code>dxc -dumpbin -Fc candidate.ll candidate.dxil</code> and locate each role from the data flow below. Confirm the resources in a capture. A similar name or thread count alone is insufficient.</p>
+<p>For a translator integration, locate the compute translation or replacement-selection step before pipeline creation. Search the host code for <code>LARP_SHADER_REPLACE</code>, <code>shader replaced</code> and <code>.compute.dxil</code> if present. Keep the patch opt-in and specific to both verified program roles, title, interface and permutation. Use a distinct cache identity for each mode and translation revision. Preserve normal rendering if either stage is unsupported. No host tree was supplied, so host filenames and function names cannot be specified reliably.</p>
+<h2 id="reference-interface">Reference interface</h2>
+<p>Both shaders use entry point <code>main</code>, shader model <code>cs_6_6</code>, DXIL 1.6, WaveSize 32, dynamically indexed resource heaps and two ByteAddressBuffer SRVs at <code>t252</code> and <code>t253</code> in space 1. The table shows SSA IDs from the supplied Control assembly. These are local labels, not stable registers or descriptor slots.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Role</th>
+<th>Early color</th>
+<th>Later color</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Program</td>
+<td><code>34fb51b8a0312e82</code></td>
+<td><code>71883e40620a567a</code></td>
+</tr>
+<tr class="even">
+<td>Group size</td>
+<td>32 × 1 × 1</td>
+<td>64 × 1 × 1, also uses 64-bit integers</td>
+</tr>
+<tr class="odd">
+<td>Static space 0</td>
+<td>b0, 32 bytes, s0 and s1</td>
+<td>b0, 48 bytes, no static sampler</td>
+</tr>
+<tr class="even">
+<td>Current internal pixel</td>
+<td>uint2(%16, %18), converted to (%19, %21)</td>
+<td>int2(%101, %103)</td>
+</tr>
+<tr class="odd">
+<td>Projected coordinate</td>
+<td>float2(%726, %728)</td>
+<td>int2(%5067, %5070)</td>
+</tr>
+<tr class="even">
+<td>Displacement</td>
+<td>Projected minus current in float</td>
+<td>Subtract integers, then convert the signed delta to float</td>
+</tr>
+<tr class="odd">
+<td>Existing Texture2D<float4></td>
+<td>%2932, used by the native history gather</td>
+<td>%5083, used by the native load at %5067, %5070</td>
+</tr>
+<tr class="even">
+<td>Extra load</td>
+<td>%2932 at %16, %18, mip 0</td>
+<td>%5083 at %101, %103, mip 0</td>
+</tr>
+<tr class="odd">
+<td>Eligibility</td>
+<td>Native weight %3048 &gt; 0</td>
+<td>Signed history count %5806 &gt;= 2</td>
+</tr>
+<tr class="even">
+<td>History branch and join</td>
+<td>%2920 → %3085, zero defaults on %2919</td>
+<td>%5953 → %6011, zero defaults on %6010 and %5974</td>
+</tr>
+<tr class="odd">
+<td>Final native RGB</td>
+<td>%3121, %3126, %3131</td>
+<td>%6087, %6092, %6097</td>
+</tr>
+<tr class="even">
+<td>Width for Split</td>
+<td>Float %42 converted to uint</td>
+<td>Float %80 converted to uint</td>
+</tr>
+<tr class="odd">
+<td>Unmodified assembly anchors</td>
+<td>3300, 3306, 3350, 3353–3376, 3446, 3460</td>
+<td>6182, 6233, 6315, 6321–6344, 6412</td>
+</tr>
+</tbody>
+</table>
+<p><strong>History lookup.</strong> Reuse the existing handle. The reference reads the second component of b0 register 1 (%14 early, %21 later). With unsigned 32-bit arithmetic it adds 160 early or 256 later, shifts right by 5, shifts left by 2, then clamps the byte offset to 2147483584. It reads a word through t252 space 1 (%26 early, %35 later), reinterprets its bits as a descriptor index and clamps to heap size minus one. The annotated Texture2D handle is the resource to reuse. The native sampler and gather stay unchanged. These constants describe this translation only.</p>
+<p><strong>Heap variants.</strong> The 1,000,000-entry and 2,097,152-entry builds clamp indices at 999999 and 2097151. The assembly also contains different select constants (606783 versus 1703935) and differs elsewhere. Use each build's proper translation. Avoid generating one version by global constant substitution.</p>
+<h2 id="add-the-filter">Add the filter</h2>
+<p>If you control HLSL, include <a href="ReflectionPair.hlsli">ReflectionPair.hlsli</a>. If the host translator emits DXIL directly, emit the equivalent operations in its IR builder. The full assembly, searchable <code>%pair</code> names and unified diffs are provided for that route. Each block below is a separate insertion example. Replace the illustrative host variable names with the actual native inputs.</p>
+<pre class="hlsl"><code>// Early stage. Initialize outside the native history branch.
+LarpPairSample extra = LarpPairNone();
+if (nativeEarlyHistoryBranch)
+{
+    // Keep native work, including the final history weight.
+    extra = LarpPairEarly(historyTexture, pixel, projectedInternalPx, nativeWeight);
+}
+// Finish native RGB calculations. Keep all confidence and history updates.
+float3 toPack = LarpPairResolve(nativeRGB, extra, pixel.x, internalWidth, split);</code></pre>
+<pre class="hlsl"><code>// Later stage. Only one incoming history path supplies the extra sample.
+LarpPairSample extra = LarpPairNone();
+if (nativeLateHistoryBranch)
+{
+    // Keep native work, including the selected integer history coordinate.
+    extra = LarpPairLate(historyTexture, pixel, selectedHistoryPixel, historyCount);
+}
+// Use the final native color here, before choosing packed or direct output.
+float3 toPack = LarpPairResolve(nativeRGB, extra, pixel.x, internalWidth, split);</code></pre>
+<ol type="1">
+<li><strong>Keep the reads inside the native history paths.</strong> Use the point value at the current pixel, mip 0. The projected coordinate controls attenuation only. Check bounds, resolution and history validity in a different engine. Use the zero default and skip the read when a camera cut or resize invalidates history.</li>
+<li><strong>Carry RGB and weight through the join.</strong> Set weight to zero if the stage condition fails. Otherwise use <code>0.75 * saturate((6.25 - dot(delta, delta)) * 0.25)</code>. Maximum weight holds through 1.5 internal pixels and reaches zero at 2.5. The shader does not test the captured zero/nonzero indicator.</li>
+<li><strong>Filter immediately before packing.</strong> Require positive weight and strictly <code>oldSum * 0.25 &lt; nativeSum &lt; oldSum * 4</code> using unweighted RGB sums in the existing color space. Evaluate each accepted channel with <code>mad(old - native, weight, native)</code>. Keep native RGB on rejection. Control bypasses the whole change.</li>
+<li><strong>Update every relevant color path.</strong> For early color, feed the selected floats into the RGB9E5 clamp and their reinterpreted bits into its exceptional-value tests. Preserve the packed store on %3212 and change the RGB inputs of both direct stores on %3223 and %3234. For late color, update the same packing inputs and the direct incoming values of %6186–%6188 from %6177. Preserve the packed incoming %6168, the native fourth channel %6189 and the destination selection %6190. The merged store uses %6197. Leave all independent metadata, counters, alpha handling and write masks in place.</li>
+<li><strong>Use Split for diagnosis only.</strong> Filter if eligible and x &gt;= floor(internalWidth / 2). Eligible pixels in the first four columns on the right use (0, nativeSum / 2, nativeSum / 2). The marker may appear discontinuous. Later passes can mix both halves. Split still reads history on the left. Compare Full against Control for cost.</li>
+</ol>
+<h2 id="validate-a-reviewed-port">Validate a reviewed port</h2>
+<ul>
+<li>For edited assembly, run <code>./assemble reviewed.ll reviewed.dxil</code> using the helper in <a href="#build">README.md</a>. Run <code>dxv -o=validated.dxil reviewed.dxil</code> and disassemble the result again. For a source integration, use the target's own translator and validator pipeline.</li>
+<li>Confirm the output interface, root signature, wave size, thread dimensions, uniformity of descriptor selection, barriers and store count remain correct. Each edited reference adds one static float texture load and no new descriptor handles. For the early stage that changes 7 loads to 8, with 24 texture stores. For the later stage it changes 18 to 19, with 2 texture stores.</li>
+<li>Record the actual target build revision, permutation, original and revised SHA-256, heap and short BLAKE3 ID for <strong>each</strong> program. With Python's blake3 package, print the IDs using the following snippet. Leave the reference manifest unchanged. A rebuilt port needs its own expected values and, if IDs change, the target loader's program names.</li>
+</ul>
+<pre class="python"><code>import hashlib
+from pathlib import Path
+from blake3 import blake3
+
+data = Path(&quot;validated.dxil&quot;).read_bytes()
+print(hashlib.sha256(data).hexdigest(), blake3(data).hexdigest()[:16])</code></pre>
+<ul>
+<li>Stage reviewed binaries in an isolated replacement directory using the target layout or select the port in the translator. Check the actual load log for both programs on one heap. The reference staging and log-check commands intentionally accept only the supplied identities.</li>
+</ul>
+<h2 id="visual-acceptance">Visual acceptance</h2>
+<p>Keep GI Medium, output resolution, camera path, upscaler, render scale, sharpening, exposure where available, cache state, frame generation, TAA and motion blur constant. The newer preset defaults to RR Ultra Quality, 1968 × 1104 to 2560 × 1440. The original split launcher used external upscaling off. Run these as separate series. Verify feature activation and any fallback before comparing. The GI Ultra setting alone does not install an Ultra-specific tile shader.</p>
+<p>Run Control → Full → Control. Use Split separately to confirm spatial eligibility. Hold the same lit floor patch for ten seconds, pan across it, stop, and repeat with a passing car. Watch for lost texture detail, dimming, trails and delayed settling. Capture matched frame sequences, preserve frame IDs and log the warmed frame times for Control and Full. Verify the effect returns on revert.</p>
+<p>The original 1280 × 720 screen crop was approximately x 704–748, y 464–493. Relocate the same surface by scene content at other resolutions. The reported 73.4% describes a share of internal luma changes in the original sequence. It is not a reduction target. The original images and paired runtime logs were unavailable for this reconstruction.</p>
+</section><section id="findings"><div class="eyebrow">04 &nbsp; / &nbsp; Investigation</div><h1 id="shimmering-reflections-investigation-and-developer-handoff">Shimmering reflections investigation and developer handoff</h1>
+<p><strong>13 December 2026 · LARP 1.2.4 RR Reflection Pass Trace · NVIDIA Wave32</strong></p>
+<p><strong>Shimmering on the reflective floor decreased in the user’s testing.</strong> The latest supplied implementation filters reflection color in two compute shaders. Preserve this pair as the working candidate. The next step is to reproduce the improvement against the original shaders at fixed settings and check whether moving reflections leave trails. The exact successful preset, magnitude of improvement and residual shimmer remain unverified.</p>
+<h2 id="files-to-start-from">Files to start from</h2>
+<p><strong>For another build</strong>, start with <a href="#build">README.md</a> to compare the unmodified shaders. <a href="#port">PORTING.md</a> maps history textures, pixel coordinates, branch conditions and color writes for each stage. The assembly and tests in this folder cover both heap sizes.</p>
+<p>All 24 original files from the two input archives are included here. <code>LARP-Medium-Pair.zip</code> supplied the compiled DXIL, assembly diffs, manifest, <a href="notes/Pair-notes.txt">capture analysis</a> and <code>Test-Pair</code> launcher. <code>LARP-Pair-Settings.zip</code> added a <a href="notes/Pair-Settings.txt">launcher with fixed settings</a> using the same binaries.</p>
+<p><strong>Rebuild verified for all 12 binaries.</strong> A clean Linux x86-64 build started with only the four unmodified DXIL files, the supplied patches and the manifest as shader inputs. Microsoft DXC v1.10.2611 reassembled and validated both programs at both heap sizes in Control, Full and Split. Every output matched the original byte for byte. All 12 BLAKE3 loader IDs also matched. See <code>VERIFICATION.txt</code> inside the kit.</p>
+<h2 id="porting-to-another-build">Porting to another build</h2>
+<p><strong>First compare the target’s unmodified translations.</strong> Export both compute shaders with replacements disabled. Follow the folder layout in <code>README.md</code> and run <code>python pair.py compare --target target-originals</code> from the extracted kit. For a build supporting a single heap, add <code>--heap 1000000</code> or <code>--heap 2097152</code>. Comparing against the kit’s own controls verifies only the reference build.</p>
+<p><strong>If both match</strong>, confirm the runtime uses compatible bindings, heap selection and Wave32. Use <code>pair.py stage</code> to create a separate replacement directory for each mode and <code>pair.py check-log</code> to check both shader loads. Preserve unrelated replacements with <code>--base</code>. The loader check cannot establish visual quality.</p>
+<p><strong>If either differs</strong>, add <code>--dxc</code> with the compiler path and <code>--report</code> with a fresh folder to the comparison command. Inspect the target IR and diffs. Use <code>ReflectionPair.hlsli</code> for a source integration or reproduce the operations in the target translator. Follow the native history branch and update both the packed and direct color outputs. The kit refuses to stage mismatched binaries.</p>
+<p><strong>Remaining validation.</strong> The new HLSL helper passed four compile tests and constant-folded edge cases. Its test harness uses synthetic bindings. Windows execution, performance, and visual behavior on a second build remain untested. The kit contains translated DXIL and the reconstructed filter. Original game shader source and host translator code were unavailable.</p>
+<h2 id="how-the-investigation-reached-the-shader-pair">How the investigation reached the shader pair</h2>
+<p><strong>1. The early input separated two paths.</strong> The GI Medium capture spans frames 5841–5852, giving 11 transitions on a 171 × 125 grid. The recovered previous history matched the preceding frame’s <code>follow2-out-5</code> bit for bit. The analysis used zero versus nonzero in <code>early-in-11</code> as a proxy for the path taken. Zero could still produce a bright reflection.</p>
+<p><strong>2. The later shader could only affect part of the observed behavior.</strong> All 190,297 nonzero observations retained the early color through the last recorded history. Changes at the <code>7188</code> color stage occurred only in the zero group. This explains why the experiment broadened to both stages. A later-stage change alone would miss color carried through from the early stage.</p>
+<p><strong>3. The earlier single-shader test had a settings boundary.</strong> According to <code>Pair-notes.txt</code>, the December 13 Test and Control reports confirmed the intended <code>71883e40620a567a</code> replacements on a 1,000,000-entry heap. The visual observation preceded the first external upscaler activation at 00:33:36 UTC during Test. Settings changed afterward. Keep that observation separate from any later Ray Reconstruction comparison.</p>
+<p><strong>4. The paired experiment started from the original translations.</strong> It omitted both the previous neighborhood blend and the early weight cap. The first launcher defaulted to Split with external upscaling off. The later launcher defaults to Full with Ray Reconstruction (RR). Comparing these defaults changes two variables at once. The user reports reduced shimmer at this stage, but no paired run report identifies the winning configuration.</p>
+<h2 id="what-the-captures-measured">What the captures measured</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Evidence from Pair-notes.txt</th>
+<th>Measurement</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Shaded floor</td>
+<td>14,919 of 26,840 pixel transitions switched input state (55.6%).</td>
+<td>Switching occurred frequently in this short sequence.</td>
+</tr>
+<tr class="even">
+<td>Final recorded history</td>
+<td>Switches accounted for 73.4% of summed absolute luma changes on the floor and 52.4% across the crop.</td>
+<td>Internal brightness variation was concentrated at switches in the floor region.</td>
+</tr>
+<tr class="odd">
+<td>Direction of change on the floor</td>
+<td>Mean signed increments were +0.662 entering zero and −0.962 leaving zero.</td>
+<td>The candidate damps both rises and falls.</td>
+</tr>
+<tr class="even">
+<td>Displayed image</td>
+<td>Four screen captures yielded three adjacent pairs. Switching and nonswitching groups both averaged about 0.73 levels of absolute 8-bit luma change.</td>
+<td>The available screen samples did not distinguish the groups. Reconstruction can mix neighboring pixels.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>73.4% is a share of internal brightness variation.</strong> It cannot quantify how much visible shimmer the patch removed. The analysis unpacked RGB9E5 and used RGB weights 0.2126, 0.7152 and 0.0722. Screen comparisons used the nearest internal position for each display pixel.</p>
+<p><strong>Capture location.</strong> In the original 1280 × 720 screen captures, inspect approximately x = 704–748 and y = 464–493 with the documented 14-pixel side margin. The four images, raw maps and paired runtime logs were absent from the archives. These measurements come from the supplied notes. Preserve the original frame IDs when the images are recovered.</p>
+<h2 id="what-changed-in-the-shaders">What changed in the shaders</h2>
+<p>Both edits add one point load from the existing history texture at the current pixel inside the history branch. Each shader computes its native color first, then blends eligible RGB toward the previous color before packing. The displacement controls the blend strength. The added sample stays at the same pixel even when the reflected object moves.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Compute program</th>
+<th>Eligibility condition</th>
+<th>Full diff anchors in control assembly</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>34fb51b8a0312e82</code> · early</td>
+<td>Native history weight greater than zero</td>
+<td>Around lines 3300 and 3350</td>
+</tr>
+<tr class="even">
+<td><code>71883e40620a567a</code> · later</td>
+<td>History count at least two</td>
+<td>Around lines 6182 and 6315</td>
+</tr>
+</tbody>
+</table>
+<pre class="text"><code>d2 = dx*dx + dy*dy                         // internal pixels squared
+w = 0.75 * clamp((6.25 - d2) / 4, 0, 1)
+eligible = stageAllowsHistory &amp;&amp; w &gt; 0
+           &amp;&amp; 0.25 * sum(oldRGB) &lt; sum(nativeRGB)
+           &amp;&amp; sum(nativeRGB) &lt; 4 * sum(oldRGB)
+outputRGB = eligible ? nativeRGB + w * (oldRGB - nativeRGB) : nativeRGB</code></pre>
+<p>The previous color contributes up to 75% through 1.5 internal pixels of displacement, falling to zero at 2.5 pixels. The brightness gate uses unweighted RGB sums and strict bounds. Neither shader explicitly detects a path switch. The edits preserve history metadata, descriptor layout and write count. The leading risk is a moving reflection leaving stale color on a stationary floor. Also check for brightness shifts and fine detail loss.</p>
+<h2 id="reproduce-the-comparison">Reproduce the comparison</h2>
+<p>For the original trace setup, point <code>Pair-Settings.cmd</code> at the working Reflection Pass Trace directory with <code>-TraceSource</code> or place the two launcher pairs and <code>pair-shaders</code> beside <code>Test-Medium.cmd</code> in that directory. It must contain <code>target\diag\larp.exe</code>. Check the machine-specific G drive defaults in <code>Pair-Settings.ps1</code> and the <a href="notes/Pair-Settings.txt">settings notes</a>. Reuse the existing cache and pipeline blobs. No rebuild or cache reset is required for this comparison.</p>
+<p>Run these from PowerShell one at a time, exiting normally between launches. This proposed comparison holds RR and GI Medium fixed.</p>
+<pre class="powershell"><code>.\Pair-Settings.cmd -CheckOnly
+.\Pair-Settings.cmd -Mode Control -GI Medium -Upscaler RR
+.\Pair-Settings.cmd -Mode Split   -GI Medium -Upscaler RR
+.\Pair-Settings.cmd -Mode Full    -GI Medium -Upscaler RR
+.\Pair-Settings.cmd -Mode Control -GI Medium -Upscaler RR</code></pre>
+<p><strong>Control</strong> loads both originals. <strong>Split</strong> keeps native calculations on the left and filters eligible pixels on the right. A four-internal-pixel cyan strip just right of center marks eligible pixels and may appear broken or disappear after later processing. <strong>Full</strong> filters across the frame without the marker. Split still performs extra reads on the left and later passes can mix both sides. Use Control versus Full for timing.</p>
+<p><strong>Keep the conditions fixed.</strong> Output is 2560 × 1440 with Ultra Quality render scale, sharpening off, TAA 0, motion blur off and frame generation off. RR and DLSS expect 1968 × 1104 input. Repeat the series with <code>-Upscaler Off</code> to approximate the original launcher conditions, then with <code>-Upscaler DLSS</code> if needed. Internal reconstruction may remain active with Off. GI Ultra changes only the game setting and excludes the separate Ultra tile experiment.</p>
+<p><strong>Judge the same lit patch.</strong> Hold still for ten seconds, pan slowly across center, stop and watch the reflection settle. Repeat with a passing car. Record sparkle, brightness, texture detail, trailing edges and recovery after motion stops. Keep F10 closed. F8 and F11 are optional. Each launch copies probe settings, saves and storage into a new directory. Progress stays in that copy. Resume normal play through the usual launcher.</p>
+<h2 id="verify-the-run-before-judging-the-fix">Verify the run before judging the fix</h2>
+<p>Collect <code>preset-*.txt</code> from <code>G:\LARP124-RR-ShadowProbe\pair-checks</code> or the configured probe root. The older launcher writes <code>pair-*.txt</code>. Check that both programs loaded the expected hashes on one heap size. The following loader IDs come from <code>files.csv</code>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Mode</th>
+<th>Heap entries</th>
+<th>Early 34fb</th>
+<th>Later 7188</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Control</td>
+<td>1,000,000</td>
+<td><code>9daa09bb1db92ca7</code></td>
+<td><code>463ff687a943c8ec</code></td>
+</tr>
+<tr class="even">
+<td>Split</td>
+<td>1,000,000</td>
+<td><code>e2f827978ff56d1a</code></td>
+<td><code>6581ba5aac2960f1</code></td>
+</tr>
+<tr class="odd">
+<td>Full</td>
+<td>1,000,000</td>
+<td><code>70f9ec406fe0fe97</code></td>
+<td><code>5603a49e7efa741b</code></td>
+</tr>
+<tr class="even">
+<td>Control</td>
+<td>2,097,152</td>
+<td><code>33448cd5f4124694</code></td>
+<td><code>f80678b64b206c89</code></td>
+</tr>
+<tr class="odd">
+<td>Split</td>
+<td>2,097,152</td>
+<td><code>f3f27e2620cd55ec</code></td>
+<td><code>a31c355979cc88a8</code></td>
+</tr>
+<tr class="even">
+<td>Full</td>
+<td>2,097,152</td>
+<td><code>f1a232774fd5bff2</code></td>
+<td><code>d43f65df10b56a69</code></td>
+</tr>
+</tbody>
+</table>
+<p>A confirmed shader load can coexist with an invalid comparison. Check startup and applied settings, requested feature, dimensions, RR evaluation and any fallback or mid-run change. The settings launcher returns code 2 if the game exited successfully but verification failed. A clean report establishes the configuration. Only visual evidence establishes the improvement.</p>
+<h2 id="next-engineering-decisions">Next engineering decisions</h2>
+<p><strong>If Full repeatedly improves on Control</strong>, preserve the exact preset, reports and matched still–pan–stop sequence. Compare warmed frame times separately. If trails appear, test a lower maximum history weight while keeping the gates fixed. Compare one shader at a time in a separate build to identify each stage’s contribution. The packaged modes always select a pair.</p>
+<p><strong>If the result does not repeat</strong>, confirm the preset and heap first, then trace the same floor pixels through the early input, later color, final history and displayed image. Record the first pass that diverges. The earlier Neptune memory probe has no documented resource match to these shaders. Revisit descriptor overlap only if a capture identifies the relevant binding, overlapping live ranges and an incorrect read.</p>
+</section></main></body></html>

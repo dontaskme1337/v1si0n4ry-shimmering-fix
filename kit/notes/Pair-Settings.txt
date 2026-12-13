@@ -1,0 +1,45 @@
+Pair settings for the LARP 1.2.4 RR Reflection Pass Trace build
+
+Extract beside Test-Pair.cmd. Keep its existing pair-shaders folder.
+The two new launch files use exactly the same shader binaries. Nothing
+needs to be rebuilt. Use the existing cache. The older launcher still
+works independently.
+
+The default is Full, GI Medium, Ray Reconstruction, Ultra Quality, with
+2560x1440 output, frame generation off, TAA 0 and motion blur off.
+I chose this combination to check the fix with RR while avoiding a GI
+change during play. Ultra Quality is the render scale. GI is separate.
+
+PowerShell examples
+
+  .\Pair-Settings.cmd
+  .\Pair-Settings.cmd -Upscaler Off
+  .\Pair-Settings.cmd -Upscaler DLSS
+  .\Pair-Settings.cmd -Upscaler RR -Mode Split
+  .\Pair-Settings.cmd -Upscaler RR -Mode Control
+  .\Pair-Settings.cmd -Upscaler RR -GI Ultra
+  .\Pair-Settings.cmd -CheckOnly
+
+Mode Full applies the pair on both sides. Mode Split uses the original
+calculation on the left and the experiment on the right, with a thin
+cyan marker on eligible center pixels. Control loads the original pair.
+The GI Ultra option changes the game's setting only. It does not include
+the separate Ultra tile experiment. When comparing modes, hold GI and
+the upscaler constant. Keep F10 closed for a clean comparison.
+
+Watch the same lit patch while still, pan across it and stop. A good
+result keeps detail and reflection strength. Watch for trailing edges
+on passing cars or moving reflections. No F8 or F11 capture is needed.
+
+This is still a test launcher. Each run copies the probe saves, storage
+and settings into its own directory. Progress there will not carry over
+to the next launch. Pipeline blobs are reused, and warm-manifest updates
+are disabled for the session. Use your normal launcher to resume play.
+
+Exit normally to get preset-*.txt under the probe's pair-checks folder.
+The default folder is G:\LARP124-RR-ShadowProbe\pair-checks
+The report checks both shader IDs, the startup settings and the expected
+DLSS or RR feature (1968x1104 to 2560x1440). RR also needs successful NGX
+evaluation. A settings change, fallback, missing confirmation or unexpected
+size flags the comparison for review. A failed comparison can still
+include confirmed shader loads. The report cannot measure image quality.

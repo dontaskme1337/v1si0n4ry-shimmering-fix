@@ -1,0 +1,100 @@
+--- control.ll
++++ Full.ll
+@@ -6182,2 +6182,19 @@
+   %5973 = bitcast float %5972 to i32
++  %pairIx = sub i32 %5067, %101
++  %pairIy = sub i32 %5070, %103
++  %pairDx = sitofp i32 %pairIx to float
++  %pairDy = sitofp i32 %pairIy to float
++  %pairHas = icmp sge i32 %5806, 2
++  %pairXX = fmul float %pairDx, %pairDx
++  %pairYY = fmul float %pairDy, %pairDy
++  %pairD2 = fadd float %pairXX, %pairYY
++  %pairFade = fsub float 6.250000e+00, %pairD2
++  %pairRamp = fmul float 2.500000e-01, %pairFade
++  %pairStill = call float @dx.op.unary.f32(i32 7, float %pairRamp)
++  %pairMax = fmul float 7.500000e-01, %pairStill
++  %pairAllowed = select i1 %pairHas, float %pairMax, float 0.000000e+00
++  %pairRaw = call %dx.types.ResRet.f32 @dx.op.textureLoad.f32(i32 66, %dx.types.Handle %5083, i32 0, i32 %101, i32 %103, i32 undef, i32 undef, i32 undef, i32 undef)
++  %pairPrevR = extractvalue %dx.types.ResRet.f32 %pairRaw, 0
++  %pairPrevG = extractvalue %dx.types.ResRet.f32 %pairRaw, 1
++  %pairPrevB = extractvalue %dx.types.ResRet.f32 %pairRaw, 2
+   br label %6011
+@@ -6233,2 +6250,6 @@
+   %6018 = phi i32 [ %3679, %6010 ], [ %5969, %5953 ], [ %3679, %5974 ]
++  %pairWeight = phi float [ %pairAllowed, %5953 ], [ 0.000000e+00, %6010 ], [ 0.000000e+00, %5974 ]
++  %pairR = phi float [ %pairPrevR, %5953 ], [ 0.000000e+00, %6010 ], [ 0.000000e+00, %5974 ]
++  %pairG = phi float [ %pairPrevG, %5953 ], [ 0.000000e+00, %6010 ], [ 0.000000e+00, %5974 ]
++  %pairB = phi float [ %pairPrevB, %5953 ], [ 0.000000e+00, %6010 ], [ 0.000000e+00, %5974 ]
+   %6019 = or i1 %644, %643
+@@ -6315,2 +6336,25 @@
+   %6098 = bitcast float %6097 to i32
++  %pairRG = fadd float %pairR, %pairG
++  %pairSum = fadd float %pairRG, %pairB
++  %pairNewRG = fadd float %6087, %6092
++  %pairNew = fadd float %pairNewRG, %6097
++  %pairLo = fmul float 2.500000e-01, %pairSum
++  %pairHi = fmul float 4.000000e+00, %pairSum
++  %pairAbove = fcmp ogt float %pairNew, %pairLo
++  %pairBelow = fcmp olt float %pairNew, %pairHi
++  %pairNear = and i1 %pairAbove, %pairBelow
++  %pairPositive = fcmp ogt float %pairWeight, 0.000000e+00
++  %pairValid = and i1 %pairNear, %pairPositive
++  %pairDiffR = fsub float %pairR, %6087
++  %pairMixR = call float @dx.op.tertiary.f32(i32 46, float %pairDiffR, float %pairWeight, float %6087)
++  %pairPickR = select i1 %pairValid, float %pairMixR, float %6087
++  %pairBitsR = bitcast float %pairPickR to i32
++  %pairDiffG = fsub float %pairG, %6092
++  %pairMixG = call float @dx.op.tertiary.f32(i32 46, float %pairDiffG, float %pairWeight, float %6092)
++  %pairPickG = select i1 %pairValid, float %pairMixG, float %6092
++  %pairBitsG = bitcast float %pairPickG to i32
++  %pairDiffB = fsub float %pairB, %6097
++  %pairMixB = call float @dx.op.tertiary.f32(i32 46, float %pairDiffB, float %pairWeight, float %6097)
++  %pairPickB = select i1 %pairValid, float %pairMixB, float %6097
++  %pairBitsB = bitcast float %pairPickB to i32
+   br i1 %6069, label %6176, label %6099
+@@ -6321,4 +6365,4 @@
+ ; <label>:6100                                    ; preds = %6099
+-  %6101 = call float @dx.op.binary.f32(i32 36, float %6087, float 0.000000e+00)  ; FMin(a,b)
+-  %6102 = call float @dx.op.binary.f32(i32 35, float %6087, float 0.000000e+00)  ; FMax(a,b)
++  %6101 = call float @dx.op.binary.f32(i32 36, float %pairPickR, float 0.000000e+00)  ; FMin(a,b)
++  %6102 = call float @dx.op.binary.f32(i32 35, float %pairPickR, float 0.000000e+00)  ; FMax(a,b)
+   %6103 = call float @dx.op.binary.f32(i32 36, float %6102, float 6.540800e+04)  ; FMin(a,b)
+@@ -6326,3 +6370,3 @@
+   %6105 = call float @dx.op.binary.f32(i32 36, float %6101, float 6.540800e+04)  ; FMin(a,b)
+-  %6106 = and i32 %6088, 2147483647
++  %6106 = and i32 %pairBitsR, 2147483647
+   %6107 = icmp ugt i32 %6106, 2139095040
+@@ -6330,4 +6374,4 @@
+   %6109 = bitcast float %6108 to i32
+-  %6110 = call float @dx.op.binary.f32(i32 36, float %6092, float 0.000000e+00)  ; FMin(a,b)
+-  %6111 = call float @dx.op.binary.f32(i32 35, float %6092, float 0.000000e+00)  ; FMax(a,b)
++  %6110 = call float @dx.op.binary.f32(i32 36, float %pairPickG, float 0.000000e+00)  ; FMin(a,b)
++  %6111 = call float @dx.op.binary.f32(i32 35, float %pairPickG, float 0.000000e+00)  ; FMax(a,b)
+   %6112 = call float @dx.op.binary.f32(i32 36, float %6111, float 6.540800e+04)  ; FMin(a,b)
+@@ -6335,3 +6379,3 @@
+   %6114 = call float @dx.op.binary.f32(i32 36, float %6110, float 6.540800e+04)  ; FMin(a,b)
+-  %6115 = and i32 %6093, 2147483647
++  %6115 = and i32 %pairBitsG, 2147483647
+   %6116 = icmp ugt i32 %6115, 2139095040
+@@ -6339,4 +6383,4 @@
+   %6118 = bitcast float %6117 to i32
+-  %6119 = call float @dx.op.binary.f32(i32 36, float %6097, float 0.000000e+00)  ; FMin(a,b)
+-  %6120 = call float @dx.op.binary.f32(i32 35, float %6097, float 0.000000e+00)  ; FMax(a,b)
++  %6119 = call float @dx.op.binary.f32(i32 36, float %pairPickB, float 0.000000e+00)  ; FMin(a,b)
++  %6120 = call float @dx.op.binary.f32(i32 35, float %pairPickB, float 0.000000e+00)  ; FMax(a,b)
+   %6121 = call float @dx.op.binary.f32(i32 36, float %6120, float 6.540800e+04)  ; FMin(a,b)
+@@ -6344,3 +6388,3 @@
+   %6123 = call float @dx.op.binary.f32(i32 36, float %6119, float 6.540800e+04)  ; FMin(a,b)
+-  %6124 = and i32 %6098, 2147483647
++  %6124 = and i32 %pairBitsB, 2147483647
+   %6125 = icmp ugt i32 %6124, 2139095040
+@@ -6412,5 +6456,5 @@
+ ; <label>:6185                                    ; preds = %6177, %6100
+-  %6186 = phi i32 [ %6168, %6100 ], [ %6088, %6177 ]
+-  %6187 = phi i32 [ %6168, %6100 ], [ %6093, %6177 ]
+-  %6188 = phi i32 [ %6168, %6100 ], [ %6098, %6177 ]
++  %6186 = phi i32 [ %6168, %6100 ], [ %pairBitsR, %6177 ]
++  %6187 = phi i32 [ %6168, %6100 ], [ %pairBitsG, %6177 ]
++  %6188 = phi i32 [ %6168, %6100 ], [ %pairBitsB, %6177 ]
+   %6189 = phi i32 [ %6168, %6100 ], [ 0, %6177 ]

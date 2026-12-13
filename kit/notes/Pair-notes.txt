@@ -1,0 +1,68 @@
+Why test both shaders
+======================
+
+The two December 13 reports confirm the intended Test and Control
+replacements of 71883e40620a567a, at the same 1,000,000-entry heap
+size. During Test the first external upscaler activation was at
+00:33:36 UTC. Later settings changed. The relevant visual observation
+was made before that first switch.
+
+The earlier grid-Medium capture (5841 through 5852) and recovered maps
+provide 11 transitions at 171 x 125 positions. The previous history
+equals the preceding frame's follow2-out-5 bit-for-bit. The indicator
+is zero versus nonzero in early-in-11. It is a proxy for the path taken.
+All 190,297 nonzero observations retained the early color through the
+last recorded history. Changes at the 7188 color stage were confined to
+the zero group. A zero input can still resolve to a bright reflection.
+
+In the shaded floor area, a change between these two input states occurred
+at 14,919 of 26,840 pixel transitions. Those accounted for 73.4% of the
+summed absolute luma increments in the final recorded history there.
+The share across the entire crop was 52.4%. In the smaller area the mean
+signed increments were +0.662 on switching to zero and -0.962 on switching
+back. Luma uses RGB9E5 unpacking and weights 0.2126, 0.7152, 0.0722.
+The area maps approximately to x=704..748, y=464..493 of the 1280x720
+screen capture, using a 14-pixel side margin. This is one short scene.
+
+The four available screen captures give only three adjacent pairs.
+Matching the nearest internal position to each screen pixel in that area
+gives similar mean absolute screen changes of approximately 0.73 levels
+for both switching and nonswitching groups (8-bit luma). Screen samples
+are sparse and reconstruction mixes neighboring pixels. The internal
+association alone does not establish a cause of visible shimmer. No
+percentage here is a predicted reduction in flicker.
+
+What the experiment changes
+============================
+
+This is a new pair of edits to the unmodified translated compute shaders.
+The earlier neighborhood blend and early weight cap are both absent.
+In 34fb51b8a0312e82 and 71883e40620a567a the test adds one point load
+of the previous color at the current pixel, using the existing history
+texture in the shader's history branch. After the native color calculation
+and before packing, eligible output RGB is mixed toward that old RGB.
+The early branch requires positive native history weight. The later
+branch requires history count >= 2. Neighboring pixels and later passes
+can still influence either side of the split.
+
+I chose an intentionally strong maximum weight of 75% for this diagnostic.
+Weight falls from 75% at 1.5 internal pixels of projected displacement
+or less to 0 at 2.5 pixels, linearly in squared displacement. To reject
+large changes the RGB sum must lie strictly between a quarter and four
+times the previous sum. This is intended to damp both rises and falls.
+History metadata, descriptor layout and the number of writes are unchanged.
+Both shaders act whenever eligible, with no explicit transition detector.
+The same-position history can produce trails or shifts in brightness,
+especially when a reflected object moves across a stationary surface.
+
+Split adds a four-internal-pixel cyan marker for eligible pixels on the
+right edge of the center line. It may be obscured by later processing.
+The extra reads also run in the control half when the history branch is
+taken, so the split cannot measure the performance cost. Full has no
+marker. Control is byte-identical to the earlier unmodified shader pair.
+
+The files under pair-shaders are checked against files.csv. Diffs in this
+folder describe the assembly edits for each program and mode, shared by
+both heap sizes. Microsoft DXIL validation and simulated launcher checks
+passed. Live image quality, driver compatibility and GPU cost still need
+verification on the target PC.

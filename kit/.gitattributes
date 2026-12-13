@@ -1,0 +1,7 @@
+*.csv -text
+*.diff -text
+*.ps1 -text
+*.cmd -text
+*.txt -text
+*.dxil binary
+*.ll text eol=lf

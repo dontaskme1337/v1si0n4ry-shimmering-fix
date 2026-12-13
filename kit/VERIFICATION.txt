@@ -1,0 +1,28 @@
+LARP reflection pair | offline verification | 2026-12-13 UTC
+Linux x86-64. No LARP executable, target GPU, or second build was used.
+Python 3.12.14
+g++ (Debian 14.2.0-19) 14.2.0
+libdxcompiler.so: 1.10(5607-b6a4228f)(1.10.2611.19)
+
+Verified 12 binary SHA-256 hashes and all edited IR snapshots. Verified 12 BLAKE3 loader IDs.
+PASS staging for all modes, stale overrides, unrelated fixes, refusal and synthetic log tests
+PASS per-shader load, texture store, heap handle, wave and group checks across all 12 binaries
+PASS four HLSL smoke compilations and constant-folded filter tests
+
+Rebuild in an isolated directory containing only pair.py, patches, the control binaries and files.csv (plus tool dependencies)
+Control 1000000 34fb51b8a0312e82 SHA-256 OK  e701f55b729e3e9d5bbf4f3efb484cd1e2b8f73140ec55641a00d9cd4691d5c7
+Full    1000000 34fb51b8a0312e82 SHA-256 OK  6a5759e90482c69acc860f0be444fe865954d33af64386f9a4aec0fced445b57
+Split   1000000 34fb51b8a0312e82 SHA-256 OK  5bf6867b0c4497b2c20e6ffdf772375e11da609896fcb93739be0d85b6953aa9
+Control 1000000 71883e40620a567a SHA-256 OK  cc719d10c189802aca9834b444cf0ef667f8fa985b010daf1dd9dbfef4de8a7c
+Full    1000000 71883e40620a567a SHA-256 OK  2f26c4d892311529385049ec9efdb386da7fac42305e7d301a10d60044f84de0
+Split   1000000 71883e40620a567a SHA-256 OK  6c06c8b0ae39f5553f3b31a0a1d3e1bd9d6cc1e1d4dbf2e7672dc03ad71690d0
+Control 2097152 34fb51b8a0312e82 SHA-256 OK  18e14e9eb7a5755a07aaeb7c77cad754fbf1ea57e8e064620e38c74ec023db73
+Full    2097152 34fb51b8a0312e82 SHA-256 OK  ad68f33df5a89ca2eb4b2f4b2263f0e648553f2a4218eae372006a3032fe42f8
+Split   2097152 34fb51b8a0312e82 SHA-256 OK  c4853af0e743c1fe1f7c33deb342f11cbf583f26ce349668196748d395aa5402
+Control 2097152 71883e40620a567a SHA-256 OK  40c14c2ea03d4138cc9f06f4bbbf3c7c12d59bd117aad692bd76aeef4f8d02ec
+Full    2097152 71883e40620a567a SHA-256 OK  34577fdae386f756068bc621db6c3f6b237eea7594f6b049d263296377007913
+Split   2097152 71883e40620a567a SHA-256 OK  ecfc8e14547e508efc47cf12ac5224bf06ccc62f03d12b35d4843443f7bb3b1d
+12 validated outputs matched the original manifest.
+PASS reference comparison, all bytes match (diff -qr)
+PASS separate assembly of all 12 editable IR files, dxv validation, byte comparison and loader IDs
+PASS identical bytes for all 24 original files in the two supplied archives

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+/kit/rebuilt/
+/kit/compare/
+/kit/assemble
+/kit/assemble.exe
+/kit/assemble.obj

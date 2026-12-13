@@ -1,0 +1,99 @@
+--- control.ll
++++ Full.ll
+@@ -3300,2 +3300,17 @@
+   %3084 = bitcast float %3083 to i32
++  %pairDx = fsub float %726, %19
++  %pairDy = fsub float %728, %21
++  %pairHas = fcmp ogt float %3048, 0.000000e+00
++  %pairXX = fmul float %pairDx, %pairDx
++  %pairYY = fmul float %pairDy, %pairDy
++  %pairD2 = fadd float %pairXX, %pairYY
++  %pairFade = fsub float 6.250000e+00, %pairD2
++  %pairRamp = fmul float 2.500000e-01, %pairFade
++  %pairStill = call float @dx.op.unary.f32(i32 7, float %pairRamp)
++  %pairMax = fmul float 7.500000e-01, %pairStill
++  %pairAllowed = select i1 %pairHas, float %pairMax, float 0.000000e+00
++  %pairRaw = call %dx.types.ResRet.f32 @dx.op.textureLoad.f32(i32 66, %dx.types.Handle %2932, i32 0, i32 %16, i32 %18, i32 undef, i32 undef, i32 undef, i32 undef)
++  %pairPrevR = extractvalue %dx.types.ResRet.f32 %pairRaw, 0
++  %pairPrevG = extractvalue %dx.types.ResRet.f32 %pairRaw, 1
++  %pairPrevB = extractvalue %dx.types.ResRet.f32 %pairRaw, 2
+   br label %3085
+@@ -3306,2 +3321,6 @@
+   %3088 = phi i32 [ %2911, %2919 ], [ %3080, %2920 ]
++  %pairWeight = phi float [ %pairAllowed, %2920 ], [ 0.000000e+00, %2919 ]
++  %pairR = phi float [ %pairPrevR, %2920 ], [ 0.000000e+00, %2919 ]
++  %pairG = phi float [ %pairPrevG, %2920 ], [ 0.000000e+00, %2919 ]
++  %pairB = phi float [ %pairPrevB, %2920 ], [ 0.000000e+00, %2919 ]
+   %3089 = bitcast i32 %3087 to float
+@@ -3350,2 +3369,25 @@
+   %3132 = bitcast float %3131 to i32
++  %pairRG = fadd float %pairR, %pairG
++  %pairSum = fadd float %pairRG, %pairB
++  %pairNewRG = fadd float %3121, %3126
++  %pairNew = fadd float %pairNewRG, %3131
++  %pairLo = fmul float 2.500000e-01, %pairSum
++  %pairHi = fmul float 4.000000e+00, %pairSum
++  %pairAbove = fcmp ogt float %pairNew, %pairLo
++  %pairBelow = fcmp olt float %pairNew, %pairHi
++  %pairNear = and i1 %pairAbove, %pairBelow
++  %pairPositive = fcmp ogt float %pairWeight, 0.000000e+00
++  %pairValid = and i1 %pairNear, %pairPositive
++  %pairDiffR = fsub float %pairR, %3121
++  %pairMixR = call float @dx.op.tertiary.f32(i32 46, float %pairDiffR, float %pairWeight, float %3121)
++  %pairPickR = select i1 %pairValid, float %pairMixR, float %3121
++  %pairBitsR = bitcast float %pairPickR to i32
++  %pairDiffG = fsub float %pairG, %3126
++  %pairMixG = call float @dx.op.tertiary.f32(i32 46, float %pairDiffG, float %pairWeight, float %3126)
++  %pairPickG = select i1 %pairValid, float %pairMixG, float %3126
++  %pairBitsG = bitcast float %pairPickG to i32
++  %pairDiffB = fsub float %pairB, %3131
++  %pairMixB = call float @dx.op.tertiary.f32(i32 46, float %pairDiffB, float %pairWeight, float %3131)
++  %pairPickB = select i1 %pairValid, float %pairMixB, float %3131
++  %pairBitsB = bitcast float %pairPickB to i32
+   br i1 %3105, label %3213, label %3133
+@@ -3353,4 +3395,4 @@
+ ; <label>:3133                                    ; preds = %3085
+-  %3134 = call float @dx.op.binary.f32(i32 36, float %3121, float 0.000000e+00)  ; FMin(a,b)
+-  %3135 = call float @dx.op.binary.f32(i32 35, float %3121, float 0.000000e+00)  ; FMax(a,b)
++  %3134 = call float @dx.op.binary.f32(i32 36, float %pairPickR, float 0.000000e+00)  ; FMin(a,b)
++  %3135 = call float @dx.op.binary.f32(i32 35, float %pairPickR, float 0.000000e+00)  ; FMax(a,b)
+   %3136 = call float @dx.op.binary.f32(i32 36, float %3135, float 6.540800e+04)  ; FMin(a,b)
+@@ -3358,3 +3400,3 @@
+   %3138 = call float @dx.op.binary.f32(i32 36, float %3134, float 6.540800e+04)  ; FMin(a,b)
+-  %3139 = and i32 %3122, 2147483647
++  %3139 = and i32 %pairBitsR, 2147483647
+   %3140 = icmp ugt i32 %3139, 2139095040
+@@ -3362,4 +3404,4 @@
+   %3142 = bitcast float %3141 to i32
+-  %3143 = call float @dx.op.binary.f32(i32 36, float %3126, float 0.000000e+00)  ; FMin(a,b)
+-  %3144 = call float @dx.op.binary.f32(i32 35, float %3126, float 0.000000e+00)  ; FMax(a,b)
++  %3143 = call float @dx.op.binary.f32(i32 36, float %pairPickG, float 0.000000e+00)  ; FMin(a,b)
++  %3144 = call float @dx.op.binary.f32(i32 35, float %pairPickG, float 0.000000e+00)  ; FMax(a,b)
+   %3145 = call float @dx.op.binary.f32(i32 36, float %3144, float 6.540800e+04)  ; FMin(a,b)
+@@ -3367,3 +3409,3 @@
+   %3147 = call float @dx.op.binary.f32(i32 36, float %3143, float 6.540800e+04)  ; FMin(a,b)
+-  %3148 = and i32 %3127, 2147483647
++  %3148 = and i32 %pairBitsG, 2147483647
+   %3149 = icmp ugt i32 %3148, 2139095040
+@@ -3371,4 +3413,4 @@
+   %3151 = bitcast float %3150 to i32
+-  %3152 = call float @dx.op.binary.f32(i32 36, float %3131, float 0.000000e+00)  ; FMin(a,b)
+-  %3153 = call float @dx.op.binary.f32(i32 35, float %3131, float 0.000000e+00)  ; FMax(a,b)
++  %3152 = call float @dx.op.binary.f32(i32 36, float %pairPickB, float 0.000000e+00)  ; FMin(a,b)
++  %3153 = call float @dx.op.binary.f32(i32 35, float %pairPickB, float 0.000000e+00)  ; FMax(a,b)
+   %3154 = call float @dx.op.binary.f32(i32 36, float %3153, float 6.540800e+04)  ; FMin(a,b)
+@@ -3376,3 +3418,3 @@
+   %3156 = call float @dx.op.binary.f32(i32 36, float %3152, float 6.540800e+04)  ; FMin(a,b)
+-  %3157 = and i32 %3132, 2147483647
++  %3157 = and i32 %pairBitsB, 2147483647
+   %3158 = icmp ugt i32 %3157, 2139095040
+@@ -3446,3 +3488,3 @@
+   %3223 = call %dx.types.Handle @dx.op.annotateHandle(i32 216, %dx.types.Handle %3222, %dx.types.ResourceProperties { i32 4098, i32 1033 })  ; AnnotateHandle(res,props)  resource: RWTexture2D<4xF32>
+-  call void @dx.op.textureStore.f32(i32 67, %dx.types.Handle %3223, i32 %16, i32 %18, i32 undef, float %3121, float %3126, float %3131, float 0.000000e+00, i8 15)  ; TextureStore(srv,coord0,coord1,coord2,value0,value1,value2,value3,mask)
++  call void @dx.op.textureStore.f32(i32 67, %dx.types.Handle %3223, i32 %16, i32 %18, i32 undef, float %pairPickR, float %pairPickG, float %pairPickB, float 0.000000e+00, i8 15)  ; TextureStore(srv,coord0,coord1,coord2,value0,value1,value2,value3,mask)
+   br label %3224
+@@ -3460,3 +3502,3 @@
+   %3234 = call %dx.types.Handle @dx.op.annotateHandle(i32 216, %dx.types.Handle %3233, %dx.types.ResourceProperties { i32 4098, i32 1033 })  ; AnnotateHandle(res,props)  resource: RWTexture2D<4xF32>
+-  call void @dx.op.textureStore.f32(i32 67, %dx.types.Handle %3234, i32 %16, i32 %18, i32 undef, float %3121, float %3126, float %3131, float 0.000000e+00, i8 15)  ; TextureStore(srv,coord0,coord1,coord2,value0,value1,value2,value3,mask)
++  call void @dx.op.textureStore.f32(i32 67, %dx.types.Handle %3234, i32 %16, i32 %18, i32 undef, float %pairPickR, float %pairPickG, float %pairPickB, float 0.000000e+00, i8 15)  ; TextureStore(srv,coord0,coord1,coord2,value0,value1,value2,value3,mask)
+   br label %3236
